@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Generated data / artifacts (regenerated via scripts, keep repo light)
+data/*.parquet
+data/registry.db
+data/online_store.db
+models/*.joblib
+
+# Feast
+feature_repo/data/registry.db
+feature_repo/.feast/
+
+# Env
+.env
+.DS_Store

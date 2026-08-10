@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest httpx
+
+      - name: Generate synthetic data
+        run: python data/generate_historical_data.py
+
+      - name: Apply Feast feature definitions
+        working-directory: feature_repo
+        run: feast apply
+
+      - name: Materialize features to Redis
+        working-directory: feature_repo
+        run: |
+          python -c "
+          from feast import FeatureStore
+          from datetime import datetime
+          store = FeatureStore(repo_path='.')
+          store.materialize_incremental(end_date=datetime.now())
+          "
+
+      - name: Train model
+        run: python training/train_model.py
+
+      - name: Run tests
+        run: pytest tests/ -v
+
+      - name: Run online/offline consistency check
+        run: python monitoring/consistency_check.py
